@@ -9,7 +9,7 @@ from datetime import timedelta
 import json
 import logging
 import math
-from time import monotonic
+from time import monotonic, time_ns
 
 import aiohttp
 from homeassistant.components import mqtt, persistent_notification
@@ -46,6 +46,8 @@ class ReqnetCoordinator(DataUpdateCoordinator[dict]):
         self._message_counter = 0
         self._last_success = None
         self._last_work_success = None
+        self._animation_received_at_ms = None
+        self.work_subscriptions = set()
         self._error_sample_valid = False
         self._alert_sample_valid = False
         self._positive_alert_code = None
@@ -61,6 +63,21 @@ class ReqnetCoordinator(DataUpdateCoordinator[dict]):
     def connected(self):
         return self._last_success is not None and (monotonic() - self._last_success) < 90
 
+    def animation_sample(self, airflow_index, fan_index):
+        """Return a validated airflow and fan pair from one received work frame."""
+        if self._animation_received_at_ms is None or not self.connected or not self.work_fresh:
+            return None
+        work = self.data["work"]
+        airflow, fan = work[airflow_index], work[fan_index]
+        if type(airflow) not in (int, float) or not 0 <= airflow < math.inf:
+            return None
+        if type(fan) not in (int, float) or not 0 <= fan <= 100:
+            return None
+        return {"received_at_ms": self._animation_received_at_ms, "airflow": airflow, "fan_output": fan}
+
+    def work_sample_expires_in(self):
+        """Return the remaining freshness of a published sample in seconds."""
+        return 90 - (monotonic() - min(self._last_work_success, self._last_success))
 
     @staticmethod
     def _validated_code(value):
@@ -137,22 +154,29 @@ class ReqnetCoordinator(DataUpdateCoordinator[dict]):
                     response.raise_for_status()
                     obj = await response.json(content_type=None)
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as exc:
+            if function == "CurrentWorkParameters" and isinstance(exc, ValueError):
+                self._animation_received_at_ms = None
             raise UpdateFailed(f"REQNET REST {function}: {exc}") from exc
-        if obj.get(function + "Result") is not True:
+        if not isinstance(obj, dict) or obj.get(function + "Result") is not True:
+            if function == "CurrentWorkParameters":
+                self._animation_received_at_ms = None
             raise UpdateFailed(f"REQNET REST {function} rejected request")
         return obj
 
     def _update_work(self, payload):
         if not isinstance(payload, dict) or payload.get("CurrentWorkParametersResult") is not True:
+            self._animation_received_at_ms = None
             self._error_sample_valid = False
             self._alert_sample_valid = False
             return False
         values = payload.get("Values")
         if not isinstance(values, list) or len(values) < 84:
+            self._animation_received_at_ms = None
             self._error_sample_valid = False
             self._alert_sample_valid = False
             return False
         self.data["work"] = values
+        self._animation_received_at_ms = time_ns() // 1_000_000
         self._last_work_success = monotonic()
         self._error_sample_valid = self._validated_code(values[40]) is not None
         self._alert_sample_valid = self._validated_code(values[41]) is not None
@@ -223,6 +247,8 @@ class ReqnetCoordinator(DataUpdateCoordinator[dict]):
             return False
         if not any(k in payload for k in ("IntakeTemp", "Intake")):
             return False
+        if not self.connected:
+            self._animation_received_at_ms = None
         self.data["temperatures"] = payload
         self._last_success = monotonic()
         return True
@@ -280,19 +306,28 @@ class ReqnetCoordinator(DataUpdateCoordinator[dict]):
             unsub()
         self._mqtt_unsubscribers.clear()
 
+    def close_work_subscriptions(self):
+        """Remove live sample subscriptions for this config entry."""
+        for unsubscribe in tuple(self.work_subscriptions):
+            unsubscribe()
+
     @callback
     def _on_message(self, message):
+        suffix = message.topic.removeprefix(self.prefix)
+        work_message = suffix == "CurrentWorkParametersResult"
+        if work_message and message.retain:
+            return
         try:
             payload = json.loads(message.payload)
-            if not isinstance(payload, dict):
-                return
         except (TypeError, json.JSONDecodeError, UnicodeDecodeError):
+            payload = None
+        if not isinstance(payload, dict):
+            if work_message and self._animation_received_at_ms is not None:
+                self._animation_received_at_ms = None
+                self.async_set_updated_data(self.data.copy())
             return
-        suffix = message.topic.removeprefix(self.prefix)
         changed = False
-        if suffix == "CurrentWorkParametersResult":
-            if message.retain:
-                return
+        if work_message:
             changed = self._update_work(payload)
             if not changed:
                 # Publish invalidation without refreshing work freshness.

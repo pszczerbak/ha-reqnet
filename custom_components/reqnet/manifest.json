@@ -1,10 +1,11 @@
 {
   "domain": "reqnet",
   "name": "REQNET",
-  "version": "0.3.2",
+  "version": "0.3.4",
   "documentation": "https://github.com/pszczerbak/ha-reqnet",
   "dependencies": [
-    "mqtt"
+    "mqtt",
+    "websocket_api"
   ],
   "codeowners": [
     "@pszczerbak"

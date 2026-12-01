@@ -23,9 +23,10 @@ class RepositoryContract(unittest.TestCase):
     def test_manifest_and_version(self):
         manifest = json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual("reqnet", manifest["domain"])
-        self.assertEqual("0.3.2", manifest["version"])
+        self.assertEqual("0.3.4", manifest["version"])
         self.assertTrue(manifest["config_flow"])
         self.assertIn("mqtt", manifest["dependencies"])
+        self.assertIn("websocket_api", manifest["dependencies"])
         self.assertIn("@pszczerbak", manifest["codeowners"])
 
     def test_translation_key_parity(self):

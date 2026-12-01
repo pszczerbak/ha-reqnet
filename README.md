@@ -9,6 +9,8 @@
 
 A local-first, community-developed Home Assistant integration for compatible **REQNET ventilation/heat recovery units**. It reads data over **MQTT** and the device's **local REST API**, and offers confirmed MQTT control for supported operations. No vendor cloud account is required.
 
+Dashboards can also use the [live work-sample WebSocket subscription](docs/work-sample-websocket.md).
+
 **Author:** Przemysław Szczerbak ([@pszczerbak](https://github.com/pszczerbak))  
 **License:** [Apache License 2.0](LICENSE), with required author attribution in [NOTICE](NOTICE).  
 **Languages:** English and Polish (the interface follows Home Assistant's language settings).

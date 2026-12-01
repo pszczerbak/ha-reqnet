@@ -30,7 +30,8 @@ class WorkFreshnessTests(unittest.TestCase):
         cls = next(node for node in ast.parse(SOURCE.read_text(encoding="utf-8")).body
                    if isinstance(node, ast.ClassDef) and node.name == "ReqnetCoordinator")
         names = {"__init__", "_validated_code", "work_fresh", "connected", "alert_code",
-                 "error_code", "_update_work", "_update_temps", "_on_message"}
+                 "error_code", "_update_work", "_update_temps", "_on_message",
+                 "animation_sample", "work_sample_expires_in", "close_work_subscriptions"}
         methods = [node for node in cls.body if isinstance(node, ast.FunctionDef)
                    and node.name in names]
         self.assertEqual(names, {node.name for node in methods})
@@ -39,7 +40,7 @@ class WorkFreshnessTests(unittest.TestCase):
             keywords=[], body=methods, decorator_list=[])], type_ignores=[]))
         env = dict(CoordinatorBase=CoordinatorBase, math=math, json=json, asyncio=asyncio,
                    timedelta=timedelta, _LOGGER=None, CONF_HOST="host", CONF_MAC="mac",
-                   monotonic=lambda: self.clock, callback=lambda fn: fn,
+                   monotonic=lambda: self.clock, time_ns=lambda: int(self.clock * 1_000_000_000), callback=lambda fn: fn,
                    persistent_notification=SimpleNamespace(async_create=lambda *a, **kw: None))
         exec(compile(SOURCE.with_name("const.py").read_text(encoding="utf-8"), "const.py", "exec"), env)
         exec(compile(module, str(SOURCE), "exec"), env)

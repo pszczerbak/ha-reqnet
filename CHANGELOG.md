@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4
+
+- Add a permission-checked WebSocket subscription for validated, live airflow and fan-output samples.
+- Keep sample timestamps outside the two airflow sensor states so repeated measurements do not create extra Recorder state rows.
+- Preserve existing sensor IDs, units, statistics metadata, and device controls.
+
 ## 0.3.2 — 2026-11-27
 
 - Offer ten balanced manual airflow requests (100–550 m³/h, step 50), retaining existing entity IDs and legacy profiles.

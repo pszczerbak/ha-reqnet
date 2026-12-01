@@ -67,7 +67,7 @@ class ManualAirflowTests(unittest.IsolatedAsyncioTestCase):
                    SelectEntity=SelectBase, RestoreEntity=RestoreBase,
                    HomeAssistantError=HomeAssistantError, UpdateFailed=UpdateFailed,
                    json=json, math=math, asyncio=asyncio, timedelta=timedelta,
-                   _LOGGER=None, monotonic=lambda: 1000.0, callback=lambda f: f,
+                   _LOGGER=None, monotonic=lambda: 1000.0, time_ns=lambda: 1_000_000_000_000, callback=lambda f: f,
                    CONF_HOST="host", persistent_notification=SimpleNamespace(
                        async_create=lambda *a, **kw: None))
         exec(compile((COMPONENT / "const.py").read_text(encoding="utf-8"), "const.py", "exec"), env)
